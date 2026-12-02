@@ -35,7 +35,7 @@ wifi:
   #   subnet: 255.255.255.0
   #   dns1: 8.8.8.8
   #   dns2: 8.8.4.4    
-  # reboot_timeout: 0s
+  reboot_timeout: 0s
 
   ap:
     ssid: "Smart-3CH-Setup"
