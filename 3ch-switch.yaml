@@ -1,0 +1,46 @@
+substitutions:
+  name: smart-3ch-switch
+  friendly_name: Smart 3CH Switch
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  project:
+    name: "hiteshkher.3ch_switch"
+    version: "1.0.0"
+
+esp8266:
+  board: d1_mini
+
+logger:
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ap:
+    ssid: "Smart-3CH-Setup"
+
+captive_portal:
+
+dashboard_import:
+  package_import_url: github://hiteshkher/esphome-master-3ch/3ch-switch.yaml@main
+  import_full_config: true
+
+# --- 3 Channel Relay Pins ---
+switch:
+  - platform: gpio
+    pin: D1
+    name: "Switch 1"
+    id: relay_1
+
+  - platform: gpio
+    pin: D2
+    name: "Switch 2"
+    id: relay_2
+
+  - platform: gpio
+    pin: D5
+    name: "Switch 3"
+    id: relay_3
