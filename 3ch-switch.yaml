@@ -6,6 +6,7 @@ esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   name_add_mac_suffix: true
+  
   project:
     name: "hiteshkher.3ch_switch"
     version: "1.0.0"
@@ -14,11 +15,28 @@ esp8266:
   board: d1_mini
 
 logger:
+  
 api:
+  reboot_timeout: 0s  
+  
 ota:
   - platform: esphome
 
 wifi:
+  # networks:
+  #   - ssid: "JIMIT1"
+  #     password: "yog@13900"
+  
+  #use_address: 192.168.1.160
+  
+  # manual_ip:
+  #   static_ip: 192.168.1.235
+  #   gateway: 192.168.1.1
+  #   subnet: 255.255.255.0
+  #   dns1: 8.8.8.8
+  #   dns2: 8.8.4.4    
+  # reboot_timeout: 0s
+
   ap:
     ssid: "Smart-3CH-Setup"
 
@@ -28,19 +46,147 @@ dashboard_import:
   package_import_url: github://hiteshkher/esphome-master-3ch/3ch-switch.yaml@main
   import_full_config: true
 
-# --- 3 Channel Relay Pins ---
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+      
+    ssid:
+      name: "WiFi Name" 
+    scan_results:
+      name: Scan Results
+      
+sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s  
+
+# --- 5 વખત ON-OFF ગણવા માટેનું સેટઅપ ---
+globals:
+  - id: reset_counter
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+script:
+  - id: reset_timer
+    mode: restart
+    then:
+      - delay: 5s
+      - globals.set:
+          id: reset_counter
+          value: '0'
+
+# --- HIDDEN FACTORY RESET (ડેશબોર્ડ પર નહીં દેખાય, ભૂલથી નહીં દબાય) ---
+button:
+  - platform: factory_reset
+    id: my_factory_reset
+    name: "Factory Reset"
+    internal: true
+
+# MANUAL SWITCH #
+
+binary_sensor: 
+  # D3 અને GND ને 5 સેકન્ડ શોર્ટ કરવાથી Factory Reset થશે
+  - platform: gpio
+    name: "Hardware Reset D3"
+    internal: true
+    pin:
+      number: D3
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_multi_click:
+      - timing:
+          - ON for at least 5s
+        then:
+          - button.press: my_factory_reset
+  
+  - platform: gpio
+    name: "SWITCH1"
+    pin:
+      number: D7
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 100ms 
+      - delayed_off: 100ms          
+    on_press:
+      then:
+      - switch.turn_on: RELAY1
+    on_release:
+      then:  
+      - switch.turn_off: RELAY1
+
+  - platform: gpio
+    name: "SWITCH2"
+    pin:
+      number: D6
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 100ms 
+      - delayed_off: 100ms          
+    on_press:
+      then:
+      - switch.turn_on: RELAY2
+    on_release:
+      then:  
+      - switch.turn_off: RELAY2
+
+  - platform: gpio
+    name: "SWITCH3"
+    pin:
+      number: RX
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 100ms 
+      - delayed_off: 100ms        
+    on_press:
+      then:
+      - switch.turn_on: RELAY3
+    on_release:
+      then:
+      - switch.turn_off: RELAY3
+
+# RELAY OUTPUT #
 switch:
-  - platform: gpio
-    pin: D1
-    name: "Switch 1"
-    id: relay_1
-
-  - platform: gpio
-    pin: D2
-    name: "Switch 2"
-    id: relay_2
-
-  - platform: gpio
+  
+  - platform: gpio  
+    name: "RELAY1"
+    id: RELAY1
     pin: D5
-    name: "Switch 3"
-    id: relay_3
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - globals.set:
+          id: reset_counter
+          value: !lambda 'return id(reset_counter) + 1;'
+      - script.execute: reset_timer
+      - if:
+          condition:
+            lambda: 'return id(reset_counter) >= 5;'
+          then:
+            - button.press: my_factory_reset       
+      
+  - platform: gpio  
+    name: "RELAY2"
+    id: RELAY2
+    pin: D2
+    restore_mode: RESTORE_DEFAULT_OFF       
+     
+  - platform: gpio  
+    name: "RELAY3"
+    id: RELAY3
+    pin: D1
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  - platform: restart
+    name: "Restart"
